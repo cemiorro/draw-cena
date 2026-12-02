@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b14">
+<title>Draw Cena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bungee&family=Oswald:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  /* Retro wrestling-show look: gold title plates, ring ropes, hard shadows, spotlights */
+  :root{
+    --bg:#0b0b14; --card:#17172a; --card2:#24243f; --text:#ffffff; --muted:#b9b9d6;
+    --gold:#ffc61a; --gold2:#ff9500; --red:#e8212b; --blue:#1e5bff; --good:#3ddc84; --bad:#ff4d4d; --paper:#fffdf5;
+    --accent:var(--gold);
+    --display:"Anton","Impact","Arial Narrow Bold",sans-serif;
+    --plate:"Bungee","Impact",sans-serif;
+    --body:"Oswald","Arial Narrow","Helvetica Neue",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;color:var(--text);font-family:var(--body);font-size:16px}
+  body{min-height:100vh;min-height:100dvh;background-color:var(--bg);
+    background-image:
+      radial-gradient(ellipse 60% 40% at 15% 0%, rgba(255,198,26,.18), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 85% 0%, rgba(30,91,255,.22), transparent 70%),
+      radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.4px);
+    background-size:100% 100%,100% 100%,7px 7px;background-attachment:fixed}
+  /* top bar with ring ropes underneath */
+  #top{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;max-width:700px;margin:0 auto}
+  .ropes{height:9px;background:linear-gradient(var(--red) 0 3px, #fff 3px 6px, var(--blue) 6px 9px)}
+  .logo{font-family:var(--plate);font-size:20px;letter-spacing:1px;transform:skewX(-8deg);
+    background:linear-gradient(180deg,#fff6c2 0%,var(--gold) 45%,var(--gold2) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(2px 2px 0 #000)}
+  #top .right{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px;letter-spacing:1px;text-transform:uppercase}
+  #rulesBtn{width:32px;height:32px;border-radius:50%;border:2px solid var(--gold);background:#000;color:var(--gold);font-family:var(--display);font-size:16px;cursor:pointer}
+  #app{max-width:700px;margin:0 auto;padding:6px 14px 40px}
+  body.drawing #app{padding-bottom:110px;padding-top:10px}
+  body.drawing #top,body.drawing .ropes{display:none}
+  h1{font-family:var(--display);font-size:38px;margin:16px 0 4px;text-align:center;text-transform:uppercase;letter-spacing:1px;text-shadow:3px 3px 0 #000}
+  h2{font-family:var(--display);font-size:24px;margin:8px 0;text-transform:uppercase;letter-spacing:.5px;text-shadow:2px 2px 0 #000;font-weight:400}
+  b{font-weight:600}
+  .center{text-align:center}
+  .muted{color:var(--muted)}
+  .small{font-size:14px}
+  .card{background:var(--card);border:2px solid #000;outline:2px solid #2d2d50;border-radius:6px;padding:14px;margin:14px 0;box-shadow:5px 5px 0 #000}
+  button.btn{display:block;width:100%;border:3px solid #000;border-radius:6px;padding:12px 16px;font-size:22px;letter-spacing:1.5px;text-transform:uppercase;
+    font-family:var(--display);font-weight:400;background:linear-gradient(180deg,#ffe066,var(--gold) 50%,var(--gold2));color:#1a1000;
+    margin:12px 0;cursor:pointer;box-shadow:4px 4px 0 #000;transform:skewX(-6deg)}
+  button.btn:active{transform:skewX(-6deg) translate(2px,2px);box-shadow:2px 2px 0 #000}
+  button.btn.alt{background:linear-gradient(180deg,#ff5a61,var(--red));color:#fff;text-shadow:1px 1px 0 #000}
+  button.btn:disabled{opacity:.4}
+  button.sm{border:2px solid #000;border-radius:5px;padding:8px 12px;font-family:var(--body);font-weight:600;letter-spacing:.5px;text-transform:uppercase;
+    background:var(--card2);color:var(--text);font-size:14px;cursor:pointer;box-shadow:2px 2px 0 #000}
+  button.sm.on{background:var(--gold);color:#1a1000}
+  input[type=text],input[type=tel]{width:100%;font-size:19px;padding:12px 14px;border-radius:5px;border:3px solid #000;outline:2px solid #3a3a60;
+    background:#06060c;color:var(--text);font-family:var(--body)}
+  input[type=text]:focus,input[type=tel]:focus{outline-color:var(--gold)}
+  .err{color:var(--bad);min-height:22px;text-align:center;margin:6px 0}
+  .code{font-family:var(--plate);font-size:66px;letter-spacing:10px;color:var(--gold);text-align:center;margin:2px 0;text-shadow:4px 4px 0 #000, 0 0 24px rgba(255,198,26,.35)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:flex;align-items:center;gap:7px;background:#000;border:2px solid var(--gold);padding:6px 12px;border-radius:4px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;transform:skewX(-6deg)}
+  .dot{width:12px;height:12px;border-radius:50%;border:2px solid #000}
+  .modeopt{display:block;width:100%;text-align:left;background:var(--card2);color:var(--text);border:3px solid #000;border-radius:5px;
+    padding:12px;margin:10px 0;font-family:var(--body);cursor:pointer;box-shadow:3px 3px 0 #000}
+  .modeopt.on{border-color:var(--gold);box-shadow:3px 3px 0 #000, 0 0 16px rgba(255,198,26,.35)}
+  .modeopt b{display:block;font-family:var(--display);font-weight:400;font-size:21px;letter-spacing:1px;text-transform:uppercase}
+  .modeopt span{font-size:14px;color:var(--muted)}
+  .timer{height:12px;background:#000;border:2px solid #000;outline:2px solid #2d2d50;border-radius:3px;overflow:hidden;margin:4px 0 8px}
+  .timer>div{height:100%;width:100%;background:linear-gradient(90deg,var(--red),var(--gold2),var(--gold));transition:width .2s linear}
+  .clockrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .label{font-size:14px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:600}
+  .clock{font-family:var(--display);font-size:22px;color:var(--gold);text-shadow:2px 2px 0 #000}
+  .prompt{font-family:var(--display);font-size:27px;line-height:1.1;margin:2px 0 4px;text-transform:uppercase;letter-spacing:.5px;text-shadow:2px 2px 0 #000}
+  .secret{background:#000;border-left:5px solid var(--red);padding:7px 10px;margin:6px 0;font-size:15px}
+  /* drawing surface: paper inside a three-rope ring */
+  .stage{position:relative;width:100%;aspect-ratio:3/4;background:var(--paper);border:3px solid #000;border-radius:4px;overflow:hidden;touch-action:none;
+    box-shadow:0 0 0 3px var(--red),0 0 0 6px #fff,0 0 0 9px var(--blue),9px 9px 0 6px #000;margin:12px auto 22px}
+  .layers .stage,.tile .stage{box-shadow:3px 3px 0 #000;margin:0;border-width:2px}
+  .stage img,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .stage canvas{touch-action:none;cursor:crosshair}
+  #app > .stage,.card > .stage{width:min(100%, calc((100vh - 230px) * .75));width:min(100%, calc((100dvh - 230px) * .75));min-width:min(100%,260px)}
+  #stage{width:100%;margin:10px auto 18px}
+  #toolbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(6,6,12,.96);border-top:3px solid var(--gold);
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  #toolbar .inner{max-width:700px;margin:0 auto}
+  .tools{display:flex;gap:7px;align-items:center;margin:4px 0}
+  .sw{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid #000;padding:0;cursor:pointer;box-shadow:0 0 0 2px #333}
+  .sw.on{box-shadow:0 0 0 3px var(--gold);transform:scale(1.12)}
+  .tools.swatches{justify-content:space-between}
+  .size{flex:1;min-width:80px}
+  .size input{width:100%;accent-color:var(--gold)}
+  #toolbar button.btn{margin:0;padding:6px 14px;font-size:20px;width:auto;flex:0 0 auto}
+  .prompt.compact{font-size:24px}
+  .skipbtn{padding:4px 10px;font-size:12px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .rank{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border:2px solid #000;border-radius:5px;margin:8px 0;
+    font-weight:600;font-size:18px;text-transform:uppercase;letter-spacing:.5px;box-shadow:3px 3px 0 #000}
+  .rank .pts{margin-left:auto;font-family:var(--display);font-size:26px;color:var(--gold);text-shadow:2px 2px 0 #000}
+  .bigphrase{font-family:var(--display);font-size:30px;text-align:center;margin:6px 0 10px;line-height:1.1;text-transform:uppercase;color:var(--gold);text-shadow:3px 3px 0 #000}
+  .guess{display:flex;justify-content:space-between;gap:8px;padding:9px 11px;border:2px solid #000;border-radius:5px;background:var(--card2);margin:8px 0;box-shadow:3px 3px 0 #000}
+  .guess.ok{border-color:var(--good)}
+  .tick{color:var(--good);font-family:var(--display);font-size:20px}.cross{color:var(--bad);font-family:var(--display);font-size:20px}
+  .layers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .layers .cap{font-size:12px;text-align:center;margin-top:5px;color:var(--muted);text-transform:uppercase}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .tile{background:var(--card);border:3px solid #000;border-radius:5px;padding:6px;cursor:pointer;box-shadow:3px 3px 0 #000}
+  .tile.on{border-color:var(--gold);box-shadow:3px 3px 0 #000, 0 0 16px rgba(255,198,26,.45)}
+  .tile.mine{opacity:.4;cursor:default}
+  .tile .cap{font-size:13px;margin:6px 2px 0;color:var(--muted);text-transform:uppercase}
+  .delta{color:var(--good);font-weight:600}
+  /* title plate on the home screen */
+  .titleplate{margin:26px auto 6px;text-align:center}
+  .titleplate .main{font-family:var(--plate);font-size:58px;line-height:1;transform:skewX(-8deg);display:inline-block;
+    background:linear-gradient(180deg,#fffbe0 0%,var(--gold) 40%,var(--gold2) 75%,#b35c00 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(4px 4px 0 #000) drop-shadow(0 0 18px rgba(255,198,26,.35))}
+  .titleplate .tag{font-family:var(--display);font-size:20px;letter-spacing:4px;text-transform:uppercase;color:#fff;margin-top:10px;text-shadow:2px 2px 0 #000}
+  .titleplate .tag span{color:var(--red)}
+  .stars{color:var(--gold);letter-spacing:6px;font-size:14px;margin-bottom:6px}
+  /* championship belt on the final screen (original design) */
+  .belt{position:relative;margin:24px auto 18px;max-width:380px;padding:0 34px}
+  .belt::before{content:"";position:absolute;left:0;right:0;top:28%;height:44%;background:linear-gradient(#2a1a0e,#120a04);border:2px solid #000;border-radius:8px}
+  .belt .plate{position:relative;text-align:center;padding:14px 18px;border-radius:50% / 38%;border:4px solid #000;
+    background:radial-gradient(ellipse at 50% 30%,#fff6c2 0%,var(--gold) 35%,var(--gold2) 75%,#a65400 100%);box-shadow:0 0 0 3px #7a4a00,6px 6px 0 #000,0 0 30px rgba(255,198,26,.4)}
+  .belt .top{font-family:var(--plate);font-size:15px;color:#3a1f00;letter-spacing:2px}
+  .belt .name{font-family:var(--display);font-size:34px;color:#1a0d00;text-transform:uppercase;line-height:1.05;word-break:break-word}
+  .belt .gem{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--red);border:2px solid #000;margin:0 6px;vertical-align:middle}
+  #overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:20px;z-index:10}
+  #overlay.show{display:flex}
+  #overlay .box{background:var(--card);border:3px solid #000;outline:3px solid var(--gold);border-radius:6px;padding:18px;max-width:520px;width:100%;margin:auto;box-shadow:8px 8px 0 #000}
+  #overlay h3{font-family:var(--display);font-weight:400;font-size:21px;letter-spacing:1px;text-transform:uppercase;margin:16px 0 4px;color:var(--gold)}
+  #overlay p,#overlay li{font-size:16px;line-height:1.4;margin:4px 0}
+  .pulse{animation:pulse 1.4s infinite}
+  @keyframes pulse{50%{opacity:.45}}
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="logo">DRAW CENA</div>
+  <div class="right"><span id="roomtag"></span><button id="rulesBtn" aria-label="Rules">?</button></div>
+</div>
+<div class="ropes"></div>
+<div id="app"></div>
+
+<div id="overlay"><div class="box">
+  <h2>How to play</h2>
+  <p>Everyone plays on their own phone. Draw a piece of a silly phrase, pass it on, then guess what the finished picture was.</p>
+  <h3>3+ players: Chain</h3>
+  <p>Each picture starts as a secret phrase split in three. One person draws the <b>small object</b>, the next adds the <b>medium object</b>, the last draws the <b>whole scene</b>. You only ever see your own part. Then everyone guesses each phrase, and at the end you vote for the best drawing.</p>
+  <h3>2 players</h3>
+  <ul>
+    <li><b>Trade-off:</b> you each start a picture and swap halfway, so you both draw on both. Then you guess the one your partner started.</li>
+    <li><b>Secret phrase:</b> one of you draws the phrase one piece at a time, and the other guesses after every piece (1 pt each). After the last piece, guess the whole phrase for the big points (5 pts, 3 for the drawer). 4 rounds, roles swap.</li>
+    <li><b>Race:</b> you each get a secret phrase and 60 seconds to draw it, then guess each other's. Pick Easy (one thing), Medium (a thing doing something) or Hard (a full scene). 3 rounds.</li>
+  </ul>
+  <h3>Points</h3>
+  <p>Right guess: <b>+2</b> for the guesser, and the people who drew that picture earn points too. Chain winner of the vote: <b>+3</b>. Guesses don't need to be word-perfect, the key words just need to be there.</p>
+  <h3>Tips</h3>
+  <p>No words or letters in the drawing. Tap <b>Skip phrase</b> on your first turn if yours is too hard (once per round).</p>
+  <button class="btn" id="closeRules">Got it</button>
+</div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function(){
+'use strict';
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+
+const MODE_INFO = {
+  chain:  ['Chain', 'Small object, medium object, whole scene. Then everyone guesses and votes.'],
+  trade:  ['Trade-off', 'Start a picture each and swap halfway. Then guess the one your partner started.'],
+  secret: ['Secret phrase', 'One draws the phrase piece by piece, the other guesses each piece, then the whole phrase for big points. 4 rounds.'],
+  race:   ['Race', 'Each of you gets a secret phrase and 60 seconds, then guess each other\'s. Easy, Medium or Hard. 3 rounds.']
+};
+const COLORS = ['#1b1b1b','#e03131','#f08c00','#2f9e44','#1971c2','#7048e8','#e64980','#8d6e63'];
+
+const socket = io();
+let S = null;          // latest server state
+let PR = null;         // latest progress
+let deadline = 0;
+let homeError = '';
+let sel = null;        // selected vote tile
+const D = { key:null, done:null, fired:null, strokes:[], color:COLORS[0], size:6, erase:false, cur:null, ctx:null, cv:null };
+const G = { key:null, fired:null };
+
+// ------------------------------------------------------------ connection
+function session(){ try { return JSON.parse(store.get('dc_session') || 'null'); } catch(e){ return null; } }
+socket.on('connect', () => {
+  const s = session();
+  if (s) socket.emit('rejoin', s, res => {
+    if (!res || !res.ok) { store.del('dc_session'); S = null; render(); }
+  });
+});
+socket.on('state', st => {
+  const prevScreen = S && S.screen;
+  S = st;
+  PR = st.progress || null;
+  deadline = Date.now() + (st.remaining || 0);
+  if (st.screen === 'vote' && prevScreen !== 'vote') sel = st.myVote;
+  render();
+  tick();
+});
+socket.on('progress', p => { PR = p; updateProgress(); });
+
+function updateProgress(){
+  const el = $('#prog');
+  if (el && PR) el.textContent = PR.done + ' of ' + PR.total + ' done' + (PR.waiting && PR.waiting.length ? ' · waiting on ' + PR.waiting.join(', ') : '');
+}
+
+// ------------------------------------------------------------ helpers
+function stage(imgs){
+  return '<div class="stage">' + (imgs || []).filter(Boolean).map(s => '<img src="' + s + '" alt="">').join('') + '</div>';
+}
+function scoreboard(){
+  const ps = S.players.slice().sort((a,b) => b.score - a.score);
+  return '<div class="chips">' + ps.map(p =>
+    '<div class="chip"><span class="dot" style="background:' + p.color + '"></span>' + esc(p.name) +
+    ' <span style="color:var(--accent)">' + p.score + '</span></div>').join('') + '</div>';
+}
+function clockHTML(){
+  return '<div class="clockrow"><span class="label" id="stepLabel"></span><span class="clock"><span id="clock"></span>s</span></div>' +
+         '<div class="timer"><div id="bar"></div></div>';
+}
+function saveImgs(imgs, name){
+  const c = document.createElement('canvas'); c.width = 600; c.height = 800;
+  const x = c.getContext('2d'); x.fillStyle = '#fffdf5'; x.fillRect(0,0,600,800);
+  const list = imgs.filter(Boolean);
+  let n = 0;
+  if (!list.length) return;
+  list.forEach(src => {
+    const im = new Image();
+    im.onload = () => {
+      n++; x.drawImage(im, 0, 0, 600, 800);
+      if (n === list.length) {
+        const a = document.createElement('a');
+        a.download = (name || 'draw-cena') + '.png';
+        a.href = c.toDataURL('image/png');
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+    };
+    im.src = src;
+  });
+}
+
+function leaveGame(){
+  socket.emit('leave');
+  store.del('dc_session');
+  S = null; homeError = '';
+  render();
+}
+
+// ------------------------------------------------------------ rendering
+function render(){
+  document.body.classList.remove('drawing');
+  $('#roomtag').textContent = S ? 'Room ' + S.code : '';
+  if (!S) return renderHome();
+  switch (S.screen) {
+    case 'lobby':  return renderLobby();
+    case 'draw':   return renderDraw();
+    case 'guess':  return renderGuess();
+    case 'reveal': return renderReveal();
+    case 'vote':   return renderVote();
+    case 'final':  return renderFinal();
+  }
+}
+
+function renderHome(){
+  app.innerHTML =
+    '<div class="titleplate"><div class="stars">★ ★ ★ ★ ★</div><div class="main">DRAW CENA</div><div class="tag">Draw it <span>•</span> Pass it <span>•</span> Guess it</div></div>' +
+    '<div class="card"><input id="name" type="text" maxlength="14" placeholder="Your name" autocomplete="off" value="' + esc(store.get('dc_name') || '') + '">' +
+    '<button class="btn" id="host">Host a game</button>' +
+    '<div class="center muted small">or join with a code</div>' +
+    '<div class="row" style="margin-top:8px"><input id="code" type="tel" inputmode="numeric" maxlength="4" placeholder="1234">' +
+    '<button class="btn" id="join" style="margin:0;flex:0 0 40%">Join</button></div>' +
+    '<div class="err" id="err">' + esc(homeError) + '</div></div>';
+  const name = () => { const n = $('#name').value.trim(); if (n) store.set('dc_name', n); return n; };
+  const fail = m => { homeError = m; $('#err').textContent = m; };
+  const done = (res, nm) => {
+    if (!res.ok) return fail(res.error || 'Something went wrong.');
+    store.set('dc_session', JSON.stringify({ code: res.code, token: res.token }));
+  };
+  $('#host').onclick = () => { const n = name(); if (!n) return fail('Enter your name first.'); socket.emit('create', { name: n }, done); };
+  $('#join').onclick = () => {
+    const n = name(), c = $('#code').value.trim();
+    if (!n) return fail('Enter your name first.');
+    if (!/^\d{4}$/.test(c)) return fail('Enter the 4-digit code.');
+    socket.emit('join', { name: n, code: c }, done);
+  };
+}
+
+function renderLobby(){
+  const me = S.you.host;
+  let html = '<div class="card center"><div class="label">Room code</div><div class="code">' + esc(S.code) +
+    '</div><div class="small muted">Open this page on your phone and enter the code</div></div>';
+  html += '<div class="card"><div class="label" style="margin-bottom:8px">Players (' + S.players.length + ')</div><div class="chips">' +
+    S.players.map(p => '<div class="chip"' + (p.connected ? '' : ' style="opacity:.4"') + '><span class="dot" style="background:' + p.color + '"></span>' + esc(p.name) + (p.connected ? '' : ' (reconnecting)') + '</div>').join('') + '</div></div>';
+  if (S.players.length < 2) {
+    html += '<div class="card center muted pulse">Waiting for at least one more player…</div>';
+  } else if (S.modeChoices.length) {
+    html += '<div class="card"><div class="label">Pick a game mode' + (me ? '' : ' (host chooses)') + '</div>' +
+      S.modeChoices.map(m => '<button class="modeopt' + (S.mode === m.id ? ' on' : '') + '" data-m="' + m.id + '"' + (me ? '' : ' disabled') + '><b>' +
+        esc(MODE_INFO[m.id][0]) + '</b><span>' + esc(MODE_INFO[m.id][1]) + '</span></button>').join('') + '</div>';
+  } else {
+    html += '<div class="card"><b>' + esc(MODE_INFO.chain[0]) + '</b><div class="small muted">' + esc(MODE_INFO.chain[1]) + '</div></div>';
+  }
+  if (S.mode === 'race') {
+    const lv = [['easy','Easy','One thing, like "a pizza"'],['medium','Medium','A thing doing something, like "a cat wearing a hat"'],['hard','Hard','A full silly scene']];
+    html += '<div class="card"><div class="label">Difficulty' + (me ? '' : ' (host chooses)') + '</div>' +
+      lv.map(l => '<button class="modeopt' + (S.difficulty === l[0] ? ' on' : '') + '" data-lv="' + l[0] + '"' + (me ? '' : ' disabled') + '><b>' + l[1] + '</b><span>' + esc(l[2]) + '</span></button>').join('') + '</div>';
+  }
+  if (me) html += '<button class="btn" id="start"' + (S.canStart ? '' : ' disabled') + '>Start game</button>';
+  else html += '<div class="center muted">Waiting for ' + esc(S.hostName) + ' to start…</div>';
+  html += '<div class="center" style="margin-top:14px"><button class="sm" id="leave">Leave game</button></div>';
+  app.innerHTML = html;
+  $('#leave').onclick = leaveGame;
+  document.querySelectorAll('.modeopt[data-m]').forEach(b => b.onclick = () => socket.emit('setMode', { mode: b.dataset.m }));
+  document.querySelectorAll('.modeopt[data-lv]').forEach(b => b.onclick = () => socket.emit('setDifficulty', { level: b.dataset.lv }));
+  const st = $('#start'); if (st) st.onclick = () => socket.emit('start');
+}
+
+// ---- drawing
+function renderDraw(){
+  const t = S.task;
+  if (!t) return waiting(esc(S.otherDrawer) + ' is drawing…', true);
+  const key = [S.roundNo, S.phase, t.bookIdx, t.text, t.full].join('|');
+  if (S.submitted || D.done === key) { D.done = key; return waiting('Nice! Waiting for the others…', true); }
+  if (D.key === key && $('#cv')) return;
+  D.key = key; D.strokes = []; D.cur = null; D.erase = false; D.fired = null;
+
+  let head = '<div class="clockrow"><span class="label">Round ' + S.roundNo + '/' + S.rounds + ' · Step ' + S.phase + '/' + S.phases +
+    ' · <span style="color:var(--gold)">' + esc(t.label) + '</span></span><span style="display:flex;gap:8px;align-items:center">' +
+    (t.canSkip ? '<button class="sm skipbtn" id="skip">Skip</button>' : '') + '<span class="clock"><span id="clock"></span>s</span></span></div>';
+  head += '<div class="timer"><div id="bar"></div></div>';
+  if (t.text) head += '<div class="prompt compact">' + esc(t.text) + '</div>';
+  if (t.full) head += '<div class="secret">Secret phrase: <b>' + esc(t.full) + '</b></div>';
+
+  app.innerHTML = head +
+    '<div class="stage" id="stage">' + t.bg.filter(Boolean).map(s => '<img src="' + s + '" alt="">').join('') +
+    '<canvas id="cv" width="600" height="800"></canvas></div>' +
+    '<div id="toolbar"><div class="inner">' +
+    '<div class="tools swatches">' + COLORS.map((c,i) => '<button class="sw' + (i === 0 ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '" aria-label="colour"></button>').join('') + '</div>' +
+    '<div class="tools"><div class="size"><input id="size" type="range" min="2" max="40" value="' + D.size + '" aria-label="Brush size"></div>' +
+    '<button class="sm" id="eraser">Eraser</button><button class="sm" id="undo">Undo</button><button class="btn" id="done">Done</button></div>' +
+    '</div></div>';
+  document.body.classList.add('drawing');
+  fitStage();
+
+  setupCanvas();
+  document.querySelectorAll('.sw').forEach(b => b.onclick = () => {
+    D.color = b.dataset.c; D.erase = false;
+    document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b));
+    $('#eraser').classList.remove('on');
+  });
+  $('#size').oninput = e => { D.size = +e.target.value; };
+  $('#eraser').onclick = e => { D.erase = !D.erase; e.target.classList.toggle('on', D.erase); };
+  $('#undo').onclick = () => { D.strokes.pop(); redraw(); };
+  $('#done').onclick = submitDraw;
+  const sk = $('#skip'); if (sk) sk.onclick = () => socket.emit('skip', { bookIdx: t.bookIdx });
+}
+
+function fitStage(){
+  const st = $('#stage'), tb = $('#toolbar');
+  if (!st || !tb) return;
+  const room = window.innerHeight - st.getBoundingClientRect().top - tb.offsetHeight - 30;
+  const w = Math.max(220, Math.min(app.clientWidth - 28, room * 0.75));
+  st.style.width = w + 'px';
+}
+window.addEventListener('resize', fitStage);
+
+function setupCanvas(){
+  const cv = $('#cv'); D.cv = cv; D.ctx = cv.getContext('2d');
+  D.ctx.lineCap = 'round'; D.ctx.lineJoin = 'round';
+  const pos = e => { const r = cv.getBoundingClientRect(); return { x:(e.clientX - r.left) * cv.width / r.width, y:(e.clientY - r.top) * cv.height / r.height }; };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    const p = pos(e);
+    D.cur = { color:D.color, size:D.size, erase:D.erase, pts:[p] };
+    D.strokes.push(D.cur);
+    dot(D.cur, p);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!D.cur) return; e.preventDefault();
+    const p = pos(e), a = D.cur.pts[D.cur.pts.length - 1];
+    D.cur.pts.push(p); seg(D.cur, a, p);
+  });
+  const end = () => { D.cur = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+}
+function style(s){
+  const c = D.ctx;
+  c.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
+  c.strokeStyle = c.fillStyle = s.color; c.lineWidth = s.size;
+}
+function dot(s, p){ style(s); D.ctx.beginPath(); D.ctx.arc(p.x, p.y, s.size / 2, 0, Math.PI * 2); D.ctx.fill(); }
+function seg(s, a, b){ style(s); D.ctx.beginPath(); D.ctx.moveTo(a.x, a.y); D.ctx.lineTo(b.x, b.y); D.ctx.stroke(); }
+function redraw(){
+  D.ctx.clearRect(0, 0, D.cv.width, D.cv.height);
+  D.strokes.forEach(s => {
+    if (s.pts.length === 1) return dot(s, s.pts[0]);
+    for (let i = 1; i < s.pts.length; i++) seg(s, s.pts[i-1], s.pts[i]);
+  });
+}
+function submitDraw(){
+  if (!S || !S.task) return;
+  const key =[S.roundNo, S.phase, S.task.bookIdx, S.task.text, S.task.full].join('|');
+  if (D.done === key) return;
+  const img = D.strokes.length ? D.cv.toDataURL('image/png') : '';
+  socket.emit('submit', { bookIdx: S.task.bookIdx, img });
+  D.done = key;
+  waiting('Nice! Waiting for the others…', true);
+}
+function waiting(msg, showProg){
+  app.innerHTML = '<div class="card center" style="margin-top:40px"><div style="font-size:48px">✏️</div><h2>' + msg + '</h2>' +
+    (showProg ? '<div class="muted small" id="prog"></div>' : '') + '</div>';
+  updateProgress();
+}
+
+// ---- guess
+function renderGuess(){
+  const key = S.roundNo + '-' + S.guessNo + '-' + (S.stepLabel || '');
+  const same = G.key === key && $('#gin');
+  if (same) return;
+  G.key = key; G.fired = null;
+  let html = '<div class="label">' + esc(S.stepLabel || ('Picture ' + S.guessNo + ' of ' + S.guessTotal)) + '</div>' +
+    (S.known && S.known.length ? '<div class="secret">So far: <b>' + S.known.map(esc).join(' · ') + '</b></div>' : '') +
+    '<h2>' + (S.canGuess ? esc(S.guessHeading || 'What was the phrase?') : esc(S.guessers.join(' & ')) + ' ' + (S.guessers.length > 1 ? 'are' : 'is') + ' guessing…') + '</h2>' +
+    clockHTML() + stage(S.layers);
+  if (S.canGuess && !S.guessed) {
+    html += '<div class="card"><input id="gin" type="text" maxlength="80" placeholder="' + esc(S.placeholder || 'e.g. a dog in a box') + '" autocomplete="off">' +
+      '<button class="btn" id="gsend">Lock in guess</button><div class="small muted center">One shot. Key words are enough.</div>' +
+      '<div class="small muted center" id="prog"></div></div>';
+  } else if (S.canGuess) {
+    html += '<div class="card center">Guess locked in! <div class="small muted" id="prog"></div></div>';
+  } else {
+    html += '<div class="card center muted"><span class="pulse">Hang tight…</span><div class="small" id="prog"></div></div>';
+  }
+  app.innerHTML = html;
+  updateProgress();
+  const inp = $('#gin');
+  if (inp) {
+    inp.focus();
+    inp.onkeydown = e => { if (e.key === 'Enter') sendGuess(); };
+    $('#gsend').onclick = sendGuess;
+  }
+}
+function sendGuess(){
+  const inp = $('#gin');
+  if (!inp || G.fired === 'sent') return;
+  G.fired = 'sent';
+  socket.emit('guess', { text: inp.value });
+  const card = inp.closest('.card');
+  card.innerHTML = 'Guess locked in! <div class="small muted" id="prog"></div>';
+  card.classList.add('center');
+  updateProgress();
+}
+
+// ---- reveal
+function renderReveal(){
+  G.key = null;
+  const rv = S.reveal;
+  const fullReveal = rv.final !== false;
+  let html = '<div class="label">' + esc(S.stepLabel || ('Picture ' + S.guessNo + ' of ' + S.guessTotal)) + '</div>' +
+    '<div class="timer"><div id="bar"></div></div>' +
+    (rv.heading ? '<div class="center label" style="margin-top:8px">' + esc(rv.heading) + '</div>' : '') +
+    '<div class="bigphrase">' + esc(rv.phrase) + '</div>' +
+    stage(rv.layers.map(l => l.img));
+  html += '<div style="margin-top:10px">' + rv.results.map(r =>
+    '<div class="guess' + (r.correct ? ' ok' : '') + '"><span><b>' + esc(r.name) + ':</b> ' +
+    (r.guess ? esc(r.guess) : '<i class="muted">no guess</i>') + '</span><span class="' + (r.correct ? 'tick' : 'cross') + '">' + (r.correct ? '✓' : '✗') + '</span></div>').join('') + '</div>';
+  if (rv.delta.length) html += '<div class="small" style="margin:6px 0">' + rv.delta.map(d => '<span class="delta">+' + d.pts + '</span> ' + esc(d.name)).join(' &nbsp;·&nbsp; ') + '</div>';
+  if (fullReveal && rv.mode !== 'secret') html += '<div class="layers">' + rv.layers.map((l, k) => '<div>' + stage(rv.layers.slice(0, k + 1).map(x => x.img)) +
+    '<div class="cap">' + esc(l.name) + '</div></div>').join('') + '</div>';
+  if (fullReveal) html += '<div style="margin:12px 0"><button class="sm" id="save">Save picture</button></div>';
+  html += '<div class="card">' + scoreboard() + '</div>';
+  app.innerHTML = html;
+  const sv = $('#save'); if (sv) sv.onclick = () => saveImgs(rv.layers.map(l => l.img), 'draw-cena');
+}
+
+// ---- vote
+function renderVote(){
+  let html = '<h2>Vote for the best drawing</h2>' + clockHTML() +
+    '<div class="small muted" style="margin-bottom:8px">Tap one (not your own), then lock it in.</div><div class="grid">';
+  S.tiles.forEach(t => {
+    const imgs = S.books[t.bi].slice(0, t.k + 1);
+    html += '<div class="tile' + (t.mine ? ' mine' : '') + (sel === t.id ? ' on' : '') + '" data-id="' + t.id + '"' + (t.mine ? ' data-mine="1"' : '') + '>' +
+      stage(imgs) + '<div class="cap"><b>' + esc(t.name) + '</b> · ' + esc(t.label) + (t.mine ? ' (you)' : '') + '</div></div>';
+  });
+  html += '</div>';
+  html += S.myVote ? '<div class="card center" style="margin-top:12px">Vote locked in! <div class="small muted" id="prog"></div></div>'
+                   : '<button class="btn" id="vsend" style="position:sticky;bottom:10px">Lock in vote</button><div class="small muted center" id="prog"></div>';
+  app.innerHTML = html;
+  updateProgress();
+  if (!S.myVote) {
+    document.querySelectorAll('.tile').forEach(el => el.onclick = () => {
+      if (el.dataset.mine) return;
+      sel = el.dataset.id;
+      document.querySelectorAll('.tile').forEach(x => x.classList.toggle('on', x === el));
+    });
+    $('#vsend').onclick = () => {
+      if (!sel) return;
+      socket.emit('vote', { tile: sel });
+      S.myVote = sel;
+      renderVote();
+    };
+  }
+}
+
+// ---- final
+function renderFinal(){
+  const medals = ['🥇','🥈','🥉'];
+  const top = S.ranking[0] ? S.ranking[0].score : 0;
+  const champs = S.ranking.filter(r => r.score === top);
+  let html = '<div class="belt"><div class="plate"><div class="top"><span class="gem"></span>' + (champs.length > 1 ? 'CO-CHAMPIONS' : 'CHAMPION') + '<span class="gem"></span></div>' +
+    '<div class="name">' + champs.map(c => esc(c.name)).join(' &amp; ') + '</div></div></div>';
+  html += S.ranking.map((r, i) => { const place = S.ranking.filter(x => x.score > r.score).length; return '<div class="rank"><span>' + (medals[place] || (place + 1) + '.') + '</span><span class="dot" style="background:' + r.color + '"></span>' +
+    esc(r.name) + '<span class="pts">' + r.score + '</span></div>'; }).join('');
+  if (S.voteResult && S.voteResult.length) {
+    html += '<h2 style="margin-top:18px">Best drawing' + (S.voteResult.length > 1 ? 's' : '') + '</h2>';
+    S.voteResult.forEach((w, i) => {
+      html += '<div class="card">' + stage(w.imgs) + '<div style="margin-top:8px"><b>' + esc(w.name) + '</b> · ' + esc(w.label) + ' · ' + w.votes + ' vote' + (w.votes === 1 ? '' : 's') +
+        ' <button class="sm" data-save="' + i + '" style="float:right">Save</button></div></div>';
+    });
+  }
+  html += S.you.host ? '<button class="btn" id="again">Play again</button>' : '<div class="center muted" style="margin-top:14px">Waiting for the host to start another game…</div>';
+  html += '<div class="center" style="margin-top:14px"><button class="sm" id="leave">Leave game</button></div>';
+  app.innerHTML = html;
+  $('#leave').onclick = leaveGame;
+  document.querySelectorAll('[data-save]').forEach(b => b.onclick = () => saveImgs(S.voteResult[+b.dataset.save].imgs, 'best-drawing'));
+  const a = $('#again'); if (a) a.onclick = () => socket.emit('again');
+}
+
+// ------------------------------------------------------------ timers
+function tick() {
+  if (!S || !S.totalMs) return;
+  const left = Math.max(0, deadline - Date.now());
+  const c = $('#clock'); if (c) c.textContent = Math.ceil(left / 1000);
+  const b = $('#bar'); if (b) b.style.width = (100 * left / S.totalMs) + '%';
+  if (left > 0) return;
+  if (S.screen === 'draw' && S.task && !S.submitted && D.fired !== D.key && $('#cv')) { D.fired = D.key; submitDraw(); }
+  if (S.screen === 'guess' && S.canGuess && !S.guessed && G.fired !== 'sent' && $('#gin')) sendGuess();
+}
+setInterval(tick, 200);
+
+// ------------------------------------------------------------ rules
+$('#rulesBtn').onclick = () => $('#overlay').classList.add('show');
+$('#closeRules').onclick = () => $('#overlay').classList.remove('show');
+
+render();
+})();
+</script>
+</body>
+</html>
