@@ -19,6 +19,7 @@
     --body:"Oswald","Arial Narrow","Helvetica Neue",sans-serif;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body,button{touch-action:manipulation}
   html,body{margin:0;color:var(--text);font-family:var(--body);font-size:16px}
   body{min-height:100vh;min-height:100dvh;background-color:var(--bg);
     background-image:
@@ -131,6 +132,7 @@
   #overlay .box{background:var(--card);border:3px solid #000;outline:3px solid var(--gold);border-radius:6px;padding:18px;max-width:520px;width:100%;margin:auto;box-shadow:8px 8px 0 #000}
   #overlay h3{font-family:var(--display);font-weight:400;font-size:21px;letter-spacing:1px;text-transform:uppercase;margin:16px 0 4px;color:var(--gold)}
   #overlay p,#overlay li{font-size:16px;line-height:1.4;margin:4px 0}
+  #netbar{display:none;position:fixed;top:0;left:0;right:0;z-index:20;background:var(--red);color:#fff;text-align:center;padding:6px;font-weight:600;letter-spacing:1px;text-transform:uppercase;border-bottom:2px solid #000}
   .pulse{animation:pulse 1.4s infinite}
   @keyframes pulse{50%{opacity:.45}}
 </style>
@@ -141,6 +143,7 @@
   <div class="right"><span id="roomtag"></span><button id="rulesBtn" aria-label="Rules">?</button></div>
 </div>
 <div class="ropes"></div>
+<div id="netbar">Reconnecting…</div>
 <div id="app"></div>
 
 <div id="overlay"><div class="box">
@@ -196,7 +199,7 @@ function session(){ try { return JSON.parse(store.get('dc_session') || 'null'); 
 socket.on('connect', () => {
   const s = session();
   if (s) socket.emit('rejoin', s, res => {
-    if (!res || !res.ok) { store.del('dc_session'); S = null; render(); }
+    if (!res || !res.ok) { store.del('dc_session'); S = null; homeError = 'That game has ended. Host or join a new one.'; render(); }
   });
 });
 socket.on('state', st => {
@@ -209,6 +212,8 @@ socket.on('state', st => {
   tick();
 });
 socket.on('progress', p => { PR = p; updateProgress(); });
+socket.on('disconnect', () => { const b = $('#netbar'); if (b) b.style.display = 'block'; });
+socket.on('connect', () => { const b = $('#netbar'); if (b) b.style.display = 'none'; });
 
 function updateProgress(){
   const el = $('#prog');
@@ -233,21 +238,22 @@ function saveImgs(imgs, name){
   const c = document.createElement('canvas'); c.width = 600; c.height = 800;
   const x = c.getContext('2d'); x.fillStyle = '#fffdf5'; x.fillRect(0,0,600,800);
   const list = imgs.filter(Boolean);
-  let n = 0;
   if (!list.length) return;
-  list.forEach(src => {
-    const im = new Image();
-    im.onload = () => {
-      n++; x.drawImage(im, 0, 0, 600, 800);
-      if (n === list.length) {
-        const a = document.createElement('a');
-        a.download = (name || 'draw-cena') + '.png';
-        a.href = c.toDataURL('image/png');
-        document.body.appendChild(a); a.click(); a.remove();
-      }
-    };
-    im.src = src;
-  });
+  const file = (name || 'draw-cena') + '.png';
+  Promise.all(list.map(src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; })))
+    .then(ims => {
+      ims.forEach(im => { if (im) x.drawImage(im, 0, 0, 600, 800); });   // in layer order
+      c.toBlob(blob => {
+        const f = blob && window.File ? new File([blob], file, { type:'image/png' }) : null;
+        if (f && navigator.canShare && navigator.canShare({ files:[f] })) {
+          navigator.share({ files:[f], title:'Draw Cena' }).catch(() => {});
+        } else {
+          const a = document.createElement('a');
+          a.download = file; a.href = c.toDataURL('image/png');
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+      }, 'image/png');
+    });
 }
 
 function leaveGame(){
@@ -332,7 +338,7 @@ function renderDraw(){
   if (!t) return waiting(esc(S.otherDrawer) + ' is drawing…', true);
   const key = [S.roundNo, S.phase, t.bookIdx, t.text, t.full].join('|');
   if (S.submitted || D.done === key) { D.done = key; return waiting('Nice! Waiting for the others…', true); }
-  if (D.key === key && $('#cv')) return;
+  if (D.key === key && $('#cv')) { document.body.classList.add('drawing'); return; }
   D.key = key; D.strokes = []; D.cur = null; D.erase = false; D.fired = null;
 
   let head = '<div class="clockrow"><span class="label">Round ' + S.roundNo + '/' + S.rounds + ' · Step ' + S.phase + '/' + S.phases +
@@ -379,20 +385,35 @@ function setupCanvas(){
   const cv = $('#cv'); D.cv = cv; D.ctx = cv.getContext('2d');
   D.ctx.lineCap = 'round'; D.ctx.lineJoin = 'round';
   const pos = e => { const r = cv.getBoundingClientRect(); return { x:(e.clientX - r.left) * cv.width / r.width, y:(e.clientY - r.top) * cv.height / r.height }; };
+  const down = new Set();   // fingers currently touching the canvas
+  let multi = false;        // true once a second finger joined; nothing draws until all lift
+  const dropCurrent = () => {
+    if (D.cur) { const i = D.strokes.indexOf(D.cur); if (i >= 0) D.strokes.splice(i, 1); D.cur = null; redraw(); }
+  };
   cv.addEventListener('pointerdown', e => {
-    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    down.add(e.pointerId);
+    if (down.size > 1 || multi) { multi = true; dropCurrent(); return; }
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     const p = pos(e);
-    D.cur = { color:D.color, size:D.size, erase:D.erase, pts:[p] };
+    D.cur = { id:e.pointerId, color:D.color, size:D.size, erase:D.erase, pts:[p] };
     D.strokes.push(D.cur);
     dot(D.cur, p);
   });
   cv.addEventListener('pointermove', e => {
-    if (!D.cur) return; e.preventDefault();
+    if (!D.cur || multi || e.pointerId !== D.cur.id) return;
+    e.preventDefault();
     const p = pos(e), a = D.cur.pts[D.cur.pts.length - 1];
     D.cur.pts.push(p); seg(D.cur, a, p);
   });
-  const end = () => { D.cur = null; };
-  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  const end = e => {
+    down.delete(e.pointerId);
+    if (e.type === 'pointercancel' && D.cur && D.cur.id === e.pointerId) dropCurrent();  // the phone took over the gesture
+    if (D.cur && D.cur.id === e.pointerId) D.cur = null;
+    if (!down.size) multi = false;
+  };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => cv.addEventListener(t, end));
+  ['touchstart', 'touchmove'].forEach(t => cv.addEventListener(t, e => e.preventDefault(), { passive:false }));
 }
 function style(s){
   const c = D.ctx;
@@ -434,7 +455,7 @@ function renderGuess(){
     '<h2>' + (S.canGuess ? esc(S.guessHeading || 'What was the phrase?') : esc(S.guessers.join(' & ')) + ' ' + (S.guessers.length > 1 ? 'are' : 'is') + ' guessing…') + '</h2>' +
     clockHTML() + stage(S.layers);
   if (S.canGuess && !S.guessed) {
-    html += '<div class="card"><input id="gin" type="text" maxlength="80" placeholder="' + esc(S.placeholder || 'e.g. a dog in a box') + '" autocomplete="off">' +
+    html += '<div class="card"><input id="gin" type="text" maxlength="80" placeholder="' + esc(S.placeholder || 'e.g. a dog in a box') + '" autocomplete="off" enterkeyhint="send">' +
       '<button class="btn" id="gsend">Lock in guess</button><div class="small muted center">One shot. Key words are enough.</div>' +
       '<div class="small muted center" id="prog"></div></div>';
   } else if (S.canGuess) {
@@ -550,6 +571,8 @@ function tick() {
 setInterval(tick, 200);
 
 // ------------------------------------------------------------ rules
+['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive:false }));
+
 $('#rulesBtn').onclick = () => $('#overlay').classList.add('show');
 $('#closeRules').onclick = () => $('#overlay').classList.remove('show');
 
