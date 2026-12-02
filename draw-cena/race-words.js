@@ -11,7 +11,8 @@ module.exports = {
     'A Christmas tree', 'A gingerbread man', 'A candy cane', 'A reindeer', 'A smelly sock', 'A toaster', 'A piggy bank',
     'A money bag', 'A treasure chest', 'A flamingo', 'A hedgehog', 'A snail', 'A bathtub', 'A lawnmower',
     'A hockey stick', 'A traffic cone', 'A disco ball', 'A trophy', 'A UFO', 'A potato', 'A cheese wedge',
-    'A jellyfish', 'A lightbulb', 'A long beard', 'A clown', 'A snowball', 'An igloo', 'A popsicle'
+    'A jellyfish', 'A lightbulb', 'A long beard', 'A clown', 'A snowball', 'An igloo', 'A popsicle',
+    'A dog', 'A cat', 'A cow', 'A pig', 'A horse', 'A sheep', 'A duck', 'A frog', 'A monkey', 'An elephant', 'A lion', 'A tiger', 'A zebra', 'A bear', 'A fox', 'An owl', 'A mouse', 'A snake', 'A turtle', 'A fish', 'A crab', 'A whale', 'A kangaroo', 'A hippo', 'A crocodile', 'A parrot', 'A panda', 'A camel', 'A bat', 'A bee', 'A rabbit', 'A goat', 'A fire truck', 'A police car', 'A school bus', 'A castle', 'A palm tree', 'A tent', 'An ambulance', 'A barn'
   ],
   // Medium: a thing doing something silly
   medium: [
@@ -30,6 +31,7 @@ module.exports = {
     'A piggy bank on vacation', 'A tree growing money', 'A monkey in a business suit', 'A cheeseburger with arms',
     'A pumpkin wearing a helmet', 'A cow on the moon', 'A shark in a bathtub', 'An alien at the bank',
     'A koala on a zipline', 'A hedgehog with a balloon', 'A goldfish in a top hat', 'A chicken crossing the road',
-    'A snowman at the beach', 'A penguin on a surfboard', 'A dragon blowing out candles', 'A robot walking a dog'
+    'A snowman at the beach', 'A penguin on a surfboard', 'A dragon blowing out candles', 'A robot walking a dog',
+    'A dog driving a fire truck', 'A cow in a police car', 'A pig at the beach', 'A cat in the desert', 'A monkey in a tree', 'An elephant on a skateboard', 'A frog wearing a crown', 'A bear eating honey', 'A horse in pajamas', 'A duck with an umbrella', 'A lion at the barber', 'A camel in the snow', 'A fish wearing a hat', 'A sheep on a bike', 'A tiger brushing its teeth', 'A mouse eating cheese', 'A whale in a kiddie pool', 'A kangaroo on a trampoline', 'A hippo in a tutu', 'A crocodile at the dentist', 'A panda eating pizza', 'A turtle in a race car', 'A rabbit in a hat', 'A bat hanging upside down', 'A chicken at the bank', 'A zebra in pajamas', 'An owl reading a book', 'A snake in a sock', 'A pig in the mud', 'A goat on a roof', 'A penguin in the desert', 'A dog at the hospital', 'A cat at the library', 'A cow at school', 'A parrot on a pirate', 'A bear in a tent', 'A monkey eating a banana', 'A horse at the gym', 'A duck at the post office', 'A fox in the forest'
   ]
 };
