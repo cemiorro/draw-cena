@@ -220,3 +220,46 @@ module.exports = [
   ['A turkey', 'hiding from a farmer', 'in a cornfield'],
   ['A duck', 'wearing rain boots', 'on a rainy street']
 ];
+
+// Building blocks for random phrases: who + doing what + where.
+// The game mixes these with the hand-written list above, so phrases rarely repeat.
+module.exports.mix = {
+  who: [
+    'A pig', 'A cow', 'A dog', 'A cat', 'A horse', 'A sheep', 'A duck', 'A chicken', 'A goat', 'A frog', 'A monkey',
+    'An elephant', 'A lion', 'A tiger', 'A zebra', 'A giraffe', 'A bear', 'A panda', 'A fox', 'An owl', 'A mouse',
+    'A snake', 'A turtle', 'A shark', 'A whale', 'A crab', 'A kangaroo', 'A hippo', 'A crocodile', 'A penguin',
+    'A camel', 'A bat', 'A rabbit', 'A squirrel', 'A raccoon', 'A moose', 'A beaver', 'A goose', 'A llama', 'A walrus',
+    'A polar bear', 'A gorilla', 'A hamster', 'A snail', 'A bee', 'A robot', 'An alien', 'A ghost', 'A dinosaur',
+    'A pirate', 'A wizard', 'A snowman', 'Santa', 'An elf', 'A reindeer', 'A grandma', 'A grandpa', 'A baby',
+    'A banker', 'A firefighter', 'A police officer', 'A chef', 'A doctor', 'A clown', 'A knight', 'A cowboy',
+    'A mermaid', 'A vampire', 'A ninja', 'A unicorn', 'A potato', 'A pickle', 'A banana', 'A hot dog', 'A taco'
+  ],
+  doing: [
+    'eating spaghetti', 'doing taxes', 'taking a selfie', 'stuck in a tree', 'lifting weights', 'doing yoga',
+    'playing the drums', 'juggling eggs', 'wearing a tutu', 'wearing sunglasses', 'brushing their teeth',
+    'sleeping in a hammock', 'riding a skateboard', 'riding a unicycle', 'driving a fire truck', 'flying a kite',
+    'eating a giant burger', 'blowing bubbles', 'getting a haircut', 'taking a bubble bath', 'singing karaoke',
+    'slipping on a banana', 'sneezing really hard', 'hiding in a box', 'reading a newspaper', 'mowing the lawn',
+    'building a snowman', 'roasting marshmallows', 'playing hide and seek', 'jumping on a trampoline',
+    'walking a tiny dog', 'chasing a butterfly', 'carrying a huge pizza', 'stuck in a hula hoop', 'wearing a diaper',
+    'scared of a mouse', 'having a pillow fight', 'opening a present', 'baking a cake', 'painting a picture',
+    'getting a sunburn', 'surfing a wave', 'skiing downhill', 'dancing the robot', 'fishing up a boot',
+    'counting money', 'talking on a banana phone', 'wearing a crown', 'stepping on a rake', 'stuck in a revolving door',
+    'playing the trumpet', 'licking an ice cream cone', 'riding a roller coaster', 'pushing a shopping cart',
+    'taking a nap', 'doing a cartwheel', 'sword fighting with a baguette', 'throwing snowballs', 'popping a balloon',
+    'winning a trophy', 'losing their hat in the wind', 'wearing a giant mustache', 'typing on a laptop', 'hula hooping',
+    'riding a tiny horse', 'eating a whole cake', 'stuck in a sleeping bag', 'carrying too many groceries',
+    'getting chased by a goose', 'wearing a superhero cape', 'walking on stilts', 'playing the piano'
+  ],
+  where: [
+    'at the fire station', 'at the police station', 'at the hospital', 'at the library', 'at a school',
+    'at the post office', 'at the bank', 'at the airport', 'at the grocery store', 'at the gas station', 'at the bakery',
+    'at the movie theatre', 'at the barber shop', 'at the dentist', 'at the museum', 'at the swimming pool',
+    'at the playground', 'at the bowling alley', 'at the gym', 'at a hotel', 'at the mall', 'at the car wash',
+    'at a pizza place', 'at the zoo', 'on a farm', 'in the desert', 'in the forest', 'in the jungle',
+    'on a snowy mountain', 'at the beach', 'in the ocean', 'in a swamp', 'in a cave', 'on a volcano',
+    'on a tiny island', 'at the North Pole', 'on the moon', 'in outer space', 'in a castle', 'at a birthday party',
+    'at a wedding', 'in a hot air balloon', 'on a pirate ship', 'at a hockey rink', 'in a haunted house',
+    'in a bathtub', 'on a rooftop', 'at a campsite', 'at a train station', 'on a school bus'
+  ]
+};

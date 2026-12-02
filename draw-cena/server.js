@@ -98,19 +98,57 @@ function cleanName(n, room) {
 const byPid = (room, pid) => room.players.find(p => p.pid === pid);
 const phraseOf = book => book.parts.join(' ');
 
-// Race on easy/medium draws from the simpler lists; everything else uses the 3-part phrases.
+// ---------------------------------------------------------------- picking phrases
+// Half the time a hand-written phrase, half the time one built at random (who + doing + where),
+// so there are hundreds of thousands of possibilities. Recently used phrases, animals and places
+// are skipped, and the memory lasts across games, so new rooms don't replay the same words.
+const MIX = PHRASES.mix;
+const recentGlobal = [];
+const rnd = a => a[Math.floor(Math.random() * a.length)];
+const leadOf = parts => parts[0].toLowerCase().split(' ').slice(0, 2).join(' ');   // "a pig", "santa"
+const tailOf = parts => parts.join(' ').toLowerCase().split(' ').slice(-2).join(' '); // "a skateboard"
+
 function pickPhrase(room) {
   const level = room.mode === 'race' ? room.difficulty : 'hard';
-  const list = level === 'easy' ? RACE.easy.map(w => [w]) : level === 'medium' ? RACE.medium.map(w => [w]) : PHRASES;
-  let idx = [];
-  for (let i = 0; i < list.length; i++) if (!room.used.has(level + i)) idx.push(i);
-  if (!idx.length) {
-    for (let i = 0; i < list.length; i++) room.used.delete(level + i);
-    idx = list.map((_, i) => i);
+  room.recentWho = room.recentWho || [];
+  room.recentWhere = room.recentWhere || [];
+  room.recentTail = room.recentTail || [];
+  const fresh = parts => {
+    const t = parts.join(' ').toLowerCase();
+    return !recentGlobal.includes(t) && !room.recentWho.includes(leadOf(parts)) && !room.recentTail.includes(tailOf(parts)) &&
+      (parts.length < 3 || !room.recentWhere.includes(parts[2].toLowerCase()));
+  };
+  // hand-written list: no repeats in a room until the whole list has been used
+  const curated = (list, tag) => {
+    let idx = [];
+    for (let i = 0; i < list.length; i++) if (!room.used.has(tag + i)) idx.push(i);
+    if (!idx.length) { for (let i = 0; i < list.length; i++) room.used.delete(tag + i); idx = list.map((_, i) => i); }
+    let pick = null;
+    for (let tries = 0; tries < 40 && pick === null; tries++) { const i = rnd(idx); if (fresh(list[i])) pick = i; }
+    if (pick === null) pick = rnd(idx);
+    room.used.add(tag + pick);
+    return list[pick];
+  };
+  const built = make => {
+    for (let tries = 0; tries < 40; tries++) { const p = make(); if (fresh(p)) return p; }
+    return make();
+  };
+  let out;
+  if (level === 'easy') {
+    out = curated(RACE.easy.map(w => [w]), 'e');
+  } else if (level === 'medium') {
+    out = Math.random() < 0.5 ? curated(RACE.medium.map(w => [w]), 'm')
+      : built(() => [rnd(RACE.mediumWho) + ' ' + rnd(RACE.mediumExtra)]);
+  } else {
+    out = Math.random() < 0.5 ? curated(PHRASES, 'h')
+      : built(() => [rnd(MIX.who), rnd(MIX.doing), rnd(MIX.where)]);
   }
-  const i = idx[Math.floor(Math.random() * idx.length)];
-  room.used.add(level + i);
-  return list[i].slice();
+  recentGlobal.push(out.join(' ').toLowerCase());
+  if (recentGlobal.length > 400) recentGlobal.shift();
+  room.recentWho = [leadOf(out)].concat(room.recentWho).slice(0, 10);
+  room.recentTail = [tailOf(out)].concat(room.recentTail).slice(0, 6);
+  if (out.length > 2) room.recentWhere = [out[2].toLowerCase()].concat(room.recentWhere).slice(0, 8);
+  return out.slice();
 }
 
 function lobbyMode(room) {
