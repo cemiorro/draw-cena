@@ -36,8 +36,31 @@
   #top .right{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px;letter-spacing:1px;text-transform:uppercase}
   #rulesBtn{width:32px;height:32px;border-radius:50%;border:2px solid var(--gold);background:#000;color:var(--gold);font-family:var(--display);font-size:16px;cursor:pointer}
   #app{max-width:700px;margin:0 auto;padding:6px 14px 40px}
-  body.drawing #app{padding-bottom:110px;padding-top:10px}
+  body.drawing{overflow:hidden;overscroll-behavior:none;touch-action:none;position:fixed;inset:0}
   body.drawing #top,body.drawing .ropes{display:none}
+  /* drawing screen is locked to the phone: header, canvas area that flexes, toolbar */
+  #drawscreen{position:fixed;inset:0;display:flex;flex-direction:column;max-width:700px;margin:0 auto;
+    padding:calc(8px + env(safe-area-inset-top)) 14px 0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .drawhead{flex:0 0 auto}
+  .stagewrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+  #zoomer{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+  /* phone turned sideways: tools move to a column on the right so the canvas stays big */
+  @media (orientation: landscape) and (max-height: 520px){
+    #drawscreen{display:grid;grid-template-columns:minmax(0,1fr) 220px;grid-template-rows:auto 1fr;max-width:none;padding-left:calc(10px + env(safe-area-inset-left));padding-right:0}
+    .drawhead{grid-column:1;grid-row:1;min-width:0;padding-right:10px}
+    .drawhead .clockrow .label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .drawhead .prompt.compact{font-size:19px;margin:0}
+    .drawhead .timer{margin:2px 0 4px}
+    .stagewrap{grid-column:1;grid-row:2;min-width:0}
+    #drawscreen #toolbar{grid-column:2;grid-row:1 / span 2;margin:0;border-top:0;border-left:3px solid var(--gold);padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+      padding-right:calc(10px + env(safe-area-inset-right));display:flex;align-items:center}
+    #toolbar .inner{width:100%}
+    #toolbar .tools{flex-wrap:wrap}
+    #toolbar .tools.swatches{justify-content:flex-start}
+    #toolbar .size{flex:1 0 100%;min-width:0}
+    #toolbar button.btn{flex:1 0 100%;margin-top:6px}
+  }
+  #zoomer img,#zoomer canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   h1{font-family:var(--display);font-size:38px;margin:16px 0 4px;text-align:center;text-transform:uppercase;letter-spacing:1px;text-shadow:3px 3px 0 #000}
   h2{font-family:var(--display);font-size:24px;margin:8px 0;text-transform:uppercase;letter-spacing:.5px;text-shadow:2px 2px 0 #000;font-weight:400}
   b{font-weight:600}
@@ -81,9 +104,9 @@
   .stage img,.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   .stage canvas{touch-action:none;cursor:crosshair}
   #app > .stage,.card > .stage{width:min(100%, calc((100vh - 230px) * .75));width:min(100%, calc((100dvh - 230px) * .75));min-width:min(100%,260px)}
-  #stage{width:100%;margin:10px auto 18px}
-  #toolbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(6,6,12,.96);border-top:3px solid var(--gold);
-    padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+  #stage{margin:0;flex:0 0 auto;aspect-ratio:auto}
+  #toolbar{flex:0 0 auto;margin:0 -14px;background:rgba(6,6,12,.96);border-top:3px solid var(--gold);
+    padding:6px 12px calc(8px + env(safe-area-inset-bottom))}
   #toolbar .inner{max-width:700px;margin:0 auto}
   .tools{display:flex;gap:7px;align-items:center;margin:4px 0}
   .sw{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:2px solid #000;padding:0;cursor:pointer;box-shadow:0 0 0 2px #333}
@@ -93,7 +116,7 @@
   .size input{width:100%;accent-color:var(--gold)}
   #toolbar button.btn{margin:0;padding:6px 14px;font-size:20px;width:auto;flex:0 0 auto}
   .prompt.compact{font-size:24px}
-  .skipbtn{padding:4px 10px;font-size:12px}
+  .skipbtn{padding:4px 9px;font-size:12px;white-space:nowrap}
   .row{display:flex;gap:10px}
   .row>*{flex:1}
   .rank{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border:2px solid #000;border-radius:5px;margin:8px 0;
@@ -333,87 +356,156 @@ function renderLobby(){
 }
 
 // ---- drawing
+// One finger draws. Two fingers zoom and move the canvas (never draw).
+const HOLD_MS = 70;   // ink waits this long, so a second finger arriving can cancel cleanly
+
+function drawKey(){ return [S.roundNo, S.phase, S.task.bookIdx, S.task.text, S.task.full].join('|'); }
+
 function renderDraw(){
   const t = S.task;
   if (!t) return waiting(esc(S.otherDrawer) + ' is drawing…', true);
-  const key = [S.roundNo, S.phase, t.bookIdx, t.text, t.full].join('|');
+  const key = drawKey();
   if (S.submitted || D.done === key) { D.done = key; return waiting('Nice! Waiting for the others…', true); }
   if (D.key === key && $('#cv')) { document.body.classList.add('drawing'); return; }
-  D.key = key; D.strokes = []; D.cur = null; D.erase = false; D.fired = null;
+  // new turn: fresh canvas, keep the colour and brush size they picked, eraser off, zoom reset
+  D.key = key; D.strokes = []; D.cur = null; D.pending = null; D.erase = false; D.fired = null; D.zoom = { s:1, x:0, y:0 };
 
   let head = '<div class="clockrow"><span class="label">Round ' + S.roundNo + '/' + S.rounds + ' · Step ' + S.phase + '/' + S.phases +
-    ' · <span style="color:var(--gold)">' + esc(t.label) + '</span></span><span style="display:flex;gap:8px;align-items:center">' +
+    ' · <span style="color:var(--gold)">' + esc(t.label) + '</span></span><span style="display:flex;gap:6px;align-items:center">' +
+    '<button class="sm skipbtn" id="zoomreset" style="display:none">Reset zoom</button>' +
     (t.canSkip ? '<button class="sm skipbtn" id="skip">Skip</button>' : '') + '<span class="clock"><span id="clock"></span>s</span></span></div>';
   head += '<div class="timer"><div id="bar"></div></div>';
   if (t.text) head += '<div class="prompt compact">' + esc(t.text) + '</div>';
   if (t.full) head += '<div class="secret">Secret phrase: <b>' + esc(t.full) + '</b></div>';
 
-  app.innerHTML = head +
-    '<div class="stage" id="stage">' + t.bg.filter(Boolean).map(s => '<img src="' + s + '" alt="">').join('') +
-    '<canvas id="cv" width="600" height="800"></canvas></div>' +
+  app.innerHTML = '<div id="drawscreen"><div class="drawhead">' + head + '</div>' +
+    '<div class="stagewrap" id="stagewrap"><div class="stage" id="stage"><div id="zoomer">' +
+    t.bg.filter(Boolean).map(s => '<img src="' + s + '" alt="" draggable="false">').join('') +
+    '<canvas id="cv" width="600" height="800"></canvas></div></div></div>' +
     '<div id="toolbar"><div class="inner">' +
-    '<div class="tools swatches">' + COLORS.map((c,i) => '<button class="sw' + (i === 0 ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '" aria-label="colour"></button>').join('') + '</div>' +
+    '<div class="tools swatches">' + COLORS.map(c => '<button class="sw" data-c="' + c + '" style="background:' + c + '" aria-label="colour"></button>').join('') + '</div>' +
     '<div class="tools"><div class="size"><input id="size" type="range" min="2" max="40" value="' + D.size + '" aria-label="Brush size"></div>' +
     '<button class="sm" id="eraser">Eraser</button><button class="sm" id="undo">Undo</button><button class="btn" id="done">Done</button></div>' +
-    '</div></div>';
+    '</div></div></div>';
   document.body.classList.add('drawing');
-  fitStage();
+  window.scrollTo(0, 0);
 
   setupCanvas();
-  document.querySelectorAll('.sw').forEach(b => b.onclick = () => {
-    D.color = b.dataset.c; D.erase = false;
-    document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b));
-    $('#eraser').classList.remove('on');
-  });
+  fitStage();
+  markTools();
+  applyZoom();
+  if (window.ResizeObserver) { if (D.ro) D.ro.disconnect(); D.ro = new ResizeObserver(fitStage); D.ro.observe($('#stagewrap')); }
+
+  document.querySelectorAll('.sw').forEach(b => b.onclick = () => { D.color = b.dataset.c; D.erase = false; markTools(); });
   $('#size').oninput = e => { D.size = +e.target.value; };
-  $('#eraser').onclick = e => { D.erase = !D.erase; e.target.classList.toggle('on', D.erase); };
-  $('#undo').onclick = () => { D.strokes.pop(); redraw(); };
+  $('#eraser').onclick = () => { D.erase = !D.erase; markTools(); };
+  $('#undo').onclick = () => { D.pending = null; D.strokes.pop(); redraw(); };
   $('#done').onclick = submitDraw;
+  $('#zoomreset').onclick = () => { D.zoom = { s:1, x:0, y:0 }; applyZoom(); };
   const sk = $('#skip'); if (sk) sk.onclick = () => socket.emit('skip', { bookIdx: t.bookIdx });
 }
 
+// highlight the colour actually in use (it carries over between rounds)
+function markTools(){
+  document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', !D.erase && x.dataset.c === D.color));
+  const er = $('#eraser'); if (er) er.classList.toggle('on', D.erase);
+}
+
+// biggest 3:4 canvas that fits the space between the header and the toolbar (leaves room for the ropes)
 function fitStage(){
-  const st = $('#stage'), tb = $('#toolbar');
-  if (!st || !tb) return;
-  const room = window.innerHeight - st.getBoundingClientRect().top - tb.offsetHeight - 30;
-  const w = Math.max(220, Math.min(app.clientWidth - 28, room * 0.75));
-  st.style.width = w + 'px';
+  const wrap = $('#stagewrap'), st = $('#stage');
+  if (!wrap || !st) return;
+  const W = wrap.clientWidth - 30, H = wrap.clientHeight - 34;
+  const w = Math.max(120, Math.min(W, H * 0.75));
+  st.style.width = Math.floor(w) + 'px';
+  st.style.height = Math.floor(w / 0.75) + 'px';
 }
 window.addEventListener('resize', fitStage);
+window.addEventListener('orientationchange', () => setTimeout(fitStage, 300));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fitStage);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStage);
+
+function applyZoom(){
+  const z = D.zoom || { s:1, x:0, y:0 }, el = $('#zoomer');
+  if (!el) return;
+  el.style.transform = 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')';
+  const r = $('#zoomreset'); if (r) r.style.display = z.s > 1.02 ? 'inline-block' : 'none';
+}
 
 function setupCanvas(){
-  const cv = $('#cv'); D.cv = cv; D.ctx = cv.getContext('2d');
+  const cv = $('#cv'), st = $('#stage');
+  D.cv = cv; D.ctx = cv.getContext('2d');
   D.ctx.lineCap = 'round'; D.ctx.lineJoin = 'round';
+  // screen point -> canvas pixel (works at any zoom because the box includes the transform)
   const pos = e => { const r = cv.getBoundingClientRect(); return { x:(e.clientX - r.left) * cv.width / r.width, y:(e.clientY - r.top) * cv.height / r.height }; };
-  const down = new Set();   // fingers currently touching the canvas
-  let multi = false;        // true once a second finger joined; nothing draws until all lift
-  const dropCurrent = () => {
+  const fingers = new Map();   // pointerId -> latest screen position
+  let pinch = null;            // active two-finger gesture
+  let locked = false;          // after a pinch, nothing draws until every finger is lifted
+
+  const commit = () => {
+    const s = D.pending; if (!s) return;
+    D.pending = null; D.cur = s; D.strokes.push(s);
+    dot(s, s.pts[0]);
+    for (let i = 1; i < s.pts.length; i++) seg(s, s.pts[i-1], s.pts[i]);
+  };
+  const cancelStroke = () => {
+    D.pending = null;
     if (D.cur) { const i = D.strokes.indexOf(D.cur); if (i >= 0) D.strokes.splice(i, 1); D.cur = null; redraw(); }
   };
-  cv.addEventListener('pointerdown', e => {
+  const box = () => { const r = st.getBoundingClientRect(); return { left:r.left + st.clientLeft, top:r.top + st.clientTop, w:st.clientWidth, h:st.clientHeight }; };
+  const two = () => { const v = [...fingers.values()]; return [v[0], v[1]]; };
+  const startPinch = () => {
+    const [a, b] = two(), r = box();
+    pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x:(a.x + b.x) / 2 - r.left, y:(a.y + b.y) / 2 - r.top }, z0: Object.assign({}, D.zoom) };
+  };
+  const movePinch = () => {
+    const [a, b] = two(), r = box(), z0 = pinch.z0;
+    const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x:(a.x + b.x) / 2 - r.left, y:(a.y + b.y) / 2 - r.top };
+    let sc = Math.min(4, Math.max(1, z0.s * d / pinch.d0));
+    const cx = (pinch.m0.x - z0.x) / z0.s, cy = (pinch.m0.y - z0.y) / z0.s;   // canvas spot under the fingers
+    let x = m.x - cx * sc, y = m.y - cy * sc;
+    x = Math.min(0, Math.max(r.w - r.w * sc, x));
+    y = Math.min(0, Math.max(r.h - r.h * sc, y));
+    if (sc < 1.02) { sc = 1; x = 0; y = 0; }
+    D.zoom = { s:sc, x, y }; applyZoom();
+  };
+
+  st.addEventListener('pointerdown', e => {
     e.preventDefault();
-    down.add(e.pointerId);
-    if (down.size > 1 || multi) { multi = true; dropCurrent(); return; }
-    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-    const p = pos(e);
-    D.cur = { id:e.pointerId, color:D.color, size:D.size, erase:D.erase, pts:[p] };
-    D.strokes.push(D.cur);
-    dot(D.cur, p);
+    fingers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    try { st.setPointerCapture(e.pointerId); } catch (err) {}
+    if (fingers.size >= 2) { cancelStroke(); locked = true; if (fingers.size === 2) startPinch(); return; }
+    if (locked) return;
+    const z = (D.zoom && D.zoom.s) || 1;
+    // brush keeps the same on-screen thickness when zoomed in, so fine details are possible
+    D.pending = { id:e.pointerId, t:performance.now(), color:D.color, size:D.size / z, erase:D.erase, pts:[pos(e)] };
   });
-  cv.addEventListener('pointermove', e => {
-    if (!D.cur || multi || e.pointerId !== D.cur.id) return;
+  st.addEventListener('pointermove', e => {
+    if (!fingers.has(e.pointerId)) return;
     e.preventDefault();
-    const p = pos(e), a = D.cur.pts[D.cur.pts.length - 1];
-    D.cur.pts.push(p); seg(D.cur, a, p);
+    fingers.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    if (pinch) { if (fingers.size >= 2) movePinch(); return; }
+    if (locked) return;
+    const p = pos(e);
+    if (D.pending && D.pending.id === e.pointerId) {
+      D.pending.pts.push(p);
+      if (performance.now() - D.pending.t >= HOLD_MS) commit();
+      return;
+    }
+    const s = D.cur;
+    if (!s || s.id !== e.pointerId) return;
+    const a = s.pts[s.pts.length - 1]; s.pts.push(p); seg(s, a, p);
   });
   const end = e => {
-    down.delete(e.pointerId);
-    if (e.type === 'pointercancel' && D.cur && D.cur.id === e.pointerId) dropCurrent();  // the phone took over the gesture
+    if (!fingers.has(e.pointerId)) return;
+    fingers.delete(e.pointerId);
+    if (D.pending && D.pending.id === e.pointerId) { if (e.type === 'pointerup' && !locked) commit(); else D.pending = null; }
     if (D.cur && D.cur.id === e.pointerId) D.cur = null;
-    if (!down.size) multi = false;
+    if (fingers.size < 2) pinch = null;
+    if (!fingers.size) locked = false;
   };
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => cv.addEventListener(t, end));
-  ['touchstart', 'touchmove'].forEach(t => cv.addEventListener(t, e => e.preventDefault(), { passive:false }));
+  ['pointerup', 'pointercancel'].forEach(t => st.addEventListener(t, end));
+  ['touchstart', 'touchmove'].forEach(t => st.addEventListener(t, e => e.preventDefault(), { passive:false }));
 }
 function style(s){
   const c = D.ctx;
@@ -431,14 +523,16 @@ function redraw(){
 }
 function submitDraw(){
   if (!S || !S.task) return;
-  const key =[S.roundNo, S.phase, S.task.bookIdx, S.task.text, S.task.full].join('|');
+  const key = drawKey();
   if (D.done === key) return;
+  D.pending = null;
   const img = D.strokes.length ? D.cv.toDataURL('image/png') : '';
   socket.emit('submit', { bookIdx: S.task.bookIdx, img });
   D.done = key;
   waiting('Nice! Waiting for the others…', true);
 }
 function waiting(msg, showProg){
+  document.body.classList.remove('drawing');
   app.innerHTML = '<div class="card center" style="margin-top:40px"><div style="font-size:48px">✏️</div><h2>' + msg + '</h2>' +
     (showProg ? '<div class="muted small" id="prog"></div>' : '') + '</div>';
   updateProgress();
@@ -571,7 +665,8 @@ function tick() {
 setInterval(tick, 200);
 
 // ------------------------------------------------------------ rules
-['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive:false }));
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive:false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive:false });
 
 $('#rulesBtn').onclick = () => $('#overlay').classList.add('show');
 $('#closeRules').onclick = () => $('#overlay').classList.remove('show');
